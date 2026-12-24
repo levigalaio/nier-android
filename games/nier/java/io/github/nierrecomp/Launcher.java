@@ -55,6 +55,7 @@ import java.util.Map;
  *   graphics    low (default), medium, high or sharp: textures one mip smaller (NX_LOD_BIAS=1), half a mip, the game's
  *               own, or half a mip larger (-0.5)
  *   FSR upscaling  off (default) or on (NX_FSR=1: a resolution below the screen's is upscaled and sharpened by FSR 1)
+ *   FSR sharpness  NX_FSR_SHARP, in stops: 0 the sharpest, 0.2 (default), 1 or 2 the softest
  *   anti-aliasing  off (default) or FXAA (NX_FXAA=1: runtime nvn_present.cpp, before FSR)
  *   anisotropic filtering  the game's (default) or 16x (NX_FORCE_ANISO=16: runtime nvn_sampler.cpp)
  *   frame rate  30 (NX_FPS_CAP=30, default: runtime nvn_queue.cpp holds the present interval at 2), 40 or 60
@@ -332,6 +333,10 @@ public class Launcher extends Activity {
         options.add(new Option("NX_FSR", "Escalado FSR (para 360p-720p)", "FSR upscaling (for 360p-720p)",
                 new String[] {"0", "1"},
                 new String[] {"Desactivado", "Activado"}, new String[] {"Off", "On"}, 0));
+        options.add(new Option("NX_FSR_SHARP", "Nitidez de FSR", "FSR sharpness",
+                new String[] {"0", "0.2", "1", "2"},
+                new String[] {"Máxima", "Alta (normal)", "Suave", "Mínima"},
+                new String[] {"Maximum", "High (default)", "Soft", "Minimum"}, 1));
         options.add(new Option("NX_FXAA", "Antialiasing (FXAA)", "Anti-aliasing (FXAA)",
                 new String[] {"0", "1"},
                 new String[] {"Desactivado", "Activado"}, new String[] {"Off", "On"}, 0));
