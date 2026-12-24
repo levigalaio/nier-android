@@ -39,6 +39,8 @@ void fputs_logged(CPU& c) {
 // (30 fps, the Switch's), through nvnWindowSetPresentInterval. Both calls go through the function table (main
 // recompiled with --hookable 9bf1d0,8fc7a8) and are hooked here. NX_NIER_FPS=30|60 (default: NX_FPS_CAP, the
 // launcher's, else 30).
+// 40 is present interval 1 with the runtime's vsync at 40 Hz (NX_DISPLAY_HZ, set for NX_FPS_CAP=40 in
+// platform_android.cpp): three refreshes of a 120 Hz screen per frame.
 uint64_t g_vsync_setter = 0, g_update = 0, g_main = 0;
 uint64_t g_presenter_offset = 0;
 uint64_t g_floor_slot_offset = 0;
@@ -57,14 +59,15 @@ int target_fps() {
     static const int fps = [] {
         const char* e = std::getenv("NX_NIER_FPS");
         if (!e) e = std::getenv("NX_FPS_CAP");
-        return e && std::atoi(e) >= 60 ? 60 : 30;
+        const int v = e ? std::atoi(e) : 30;
+        return v >= 60 ? 60 : v >= 40 ? 40 : 30;
     }();
     return fps;
 }
 
 void vsync_hook(CPU& c) {
     const uint32_t asked = uint32_t(c.x[0]);
-    c.x[0] = target_fps() >= 60 ? 0 : 1;
+    c.x[0] = target_fps() > 30 ? 0 : 1;
     call(c, g_vsync_setter);
     // The presenter starts with mode and applied mode 0 (zeroed memory) while the window was made with the device's
     // interval (+0x9c160, 2): asking 0 from the first frame changed nothing it could see. When the device's interval is
@@ -72,13 +75,13 @@ void vsync_hook(CPU& c) {
     const uint64_t presenter = g_presenter_offset ? ld<uint64_t>(g_main + g_presenter_offset) : 0;
     if (presenter) {
         const uint64_t device = ld<uint64_t>(presenter);
-        const uint32_t want = target_fps() >= 60 ? 1 : 2;
+        const uint32_t want = target_fps() > 30 ? 1 : 2;
         if (device && ld<uint32_t>(device + 0x9c160) != want) st<uint32_t>(presenter + 0x508, 0xFFFFFFFFu);
     }
     static int traced = 0;
     if (std::getenv("NX_NIER_TRACE_VSYNC") && traced++ < 12) {
         log("nier: vsync mode asked %u, set %u (returned %u): presenter %llx mode %u applied %u", asked,
-            target_fps() >= 60 ? 0u : 1u, uint32_t(c.x[0]), (unsigned long long)presenter,
+            target_fps() > 30 ? 0u : 1u, uint32_t(c.x[0]), (unsigned long long)presenter,
             presenter ? ld<uint32_t>(presenter + 0x504) : 0, presenter ? ld<uint32_t>(presenter + 0x508) : 0);
     }
 }
@@ -216,8 +219,8 @@ void game::after_init() {
     // Compute results reach the game a frame late, so its next frame does not wait for the GPU to finish this one
     // (nvn_queue.cpp). NX_LATE_RESULTS=0 waits again.
     setenv("NX_LATE_RESULTS", "1", 0);
-    // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time.
-    if (target_fps() >= 60) setenv("NX_GPU_TIME_FACTOR", "2", 0);
+    // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time, at 40 a quarter more.
+    if (target_fps() > 30) setenv("NX_GPU_TIME_FACTOR", target_fps() >= 60 ? "2" : "1.25", 0);
 #endif
     const LoadedModule* m = module_at(find_symbol("nnMain"));
     if (!m) return;
