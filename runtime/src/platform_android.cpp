@@ -461,6 +461,13 @@ int vulkan_create_surface(void* instance, void* native_window, uint64_t* surface
     ANativeWindow* win = static_cast<ANativeWindow*>(native_window);
     uint32_t rw = 0, rh = 0;
     window_size(rw, rh);
+    // NX_FSR=1: the surface keeps the screen's size (1080 lines at most) so the present pass has something to upscale
+    // the game's smaller picture to; otherwise Android would stretch a small surface itself.
+    if (const char* e = getenv("NX_FSR"); e && e[0] == '1') {
+        uint32_t sw = 0, sh = 0;
+        screen_size(sw, sh);
+        if (sw && sh) rh = std::min(sh, 1080u), rw = uint32_t(uint64_t(sw) * rh / sh) & ~1u;
+    }
     if (win && rw && rh) {
         int32_t cur_w = ANativeWindow_getWidth(win), cur_h = ANativeWindow_getHeight(win);
         bool portrait = cur_w < cur_h;

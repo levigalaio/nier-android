@@ -50,6 +50,7 @@ std::vector<VkImage> g_sc_images;
 VkExtent2D g_sc_extent{};
 VkExtent2D g_sc_current{};  // the surface's currentExtent when the swapchain was made (SUBOPTIMAL: did it change?)
 VkSurfaceTransformFlagBitsKHR g_sc_transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+VkSurfaceTransformFlagBitsKHR g_sc_surface_transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;  // the display's then
 VkFormat g_sc_format = VK_FORMAT_B8G8R8A8_UNORM;
 VkSemaphore g_acquired = VK_NULL_HANDLE, g_rendered = VK_NULL_HANDLE;
 VkBool32 g_depth_clip_control = VK_FALSE;
@@ -421,8 +422,12 @@ bool make_swapchain() {
     bool sideways = caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR);
     bool pass = present_pass_wanted() && !present_pass_failed();
     g_sc_current = caps.currentExtent;
-    if (pass && sideways && extent.width > extent.height) std::swap(extent.width, extent.height);
-    if (!pass && (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR))
+    g_sc_surface_transform = caps.currentTransform;
+    // FSR's passes (nvn_present.cpp) work on an upright picture: with NX_FSR=1 Android turns it instead.
+    static const bool fsr = std::getenv("NX_FSR") && std::getenv("NX_FSR")[0] == '1';
+    const bool upright = !pass || (fsr && (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR));
+    if (!upright && sideways && extent.width > extent.height) std::swap(extent.width, extent.height);
+    if (upright && (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR))
         ci.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
     // Some drivers report maxImageExtent in the other orientation: the larger side bounds both.
     uint32_t most = std::max(caps.maxImageExtent.width, caps.maxImageExtent.height);
@@ -881,7 +886,7 @@ void gpu_present(uint64_t texture, const int32_t* crop, uint64_t origin_ns) {
         VkSurfaceCapabilitiesKHR caps{};
         p_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_physical, g_surface, &caps);
         remake = caps.currentExtent.width != g_sc_current.width || caps.currentExtent.height != g_sc_current.height ||
-                 (present_pass_wanted() && !present_pass_failed() && caps.currentTransform != g_sc_transform);
+                 (present_pass_wanted() && !present_pass_failed() && caps.currentTransform != g_sc_surface_transform);
     }
     if (remake) make_swapchain();
 }
