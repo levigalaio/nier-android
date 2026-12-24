@@ -18,7 +18,9 @@
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <malloc.h>
 #include <unistd.h>
@@ -33,6 +35,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define VK_NO_PROTOTYPES
@@ -711,6 +714,41 @@ static const char* const kDataProbe = "/analysis/main.bin";
 #endif
 static bool has_data(const std::string& root) { return access((root + kDataProbe).c_str(), R_OK) == 0; }
 
+// `touch "<data>/profile"` (words in it: more simpleperf options) records 20 s of this process with the system's simpleperf into <data>/nier.perf (its
+// messages in <data>/simpleperf.txt), for devices whose shell cannot attach to the app.
+static void profile_watch(std::string root, std::string scratch) {
+    std::thread([root = std::move(root), scratch = std::move(scratch)] {
+        const std::string trigger = root + "/profile", tmp = scratch + "/nier.perf", messages = root + "/simpleperf.txt";
+        for (;;) {
+            sleep(1);
+            if (access(trigger.c_str(), F_OK) != 0) continue;
+            std::vector<std::string> extra;  // the trigger's words are added to simpleperf's options
+            {
+                std::ifstream f(trigger);
+                for (std::string word; f >> word;) extra.push_back(word);
+            }
+            if (unlink(trigger.c_str()) != 0) continue;
+            const std::string pid = std::to_string(getpid());
+            std::vector<const char*> argv = {"simpleperf", "record", "--in-app", "-p", pid.c_str(), "-e", "task-clock", "-f",
+                                             "1000", "--call-graph", "fp", "--duration", "20", "-o", tmp.c_str()};
+            for (const std::string& word : extra) argv.push_back(word.c_str());
+            argv.push_back(nullptr);
+            posix_spawn_file_actions_t actions;
+            posix_spawn_file_actions_init(&actions);
+            posix_spawn_file_actions_addopen(&actions, 1, messages.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            posix_spawn_file_actions_adddup2(&actions, 1, 2);
+            pid_t child = 0;
+            const int rc = posix_spawn(&child, "/system/bin/simpleperf", &actions, nullptr, const_cast<char**>(argv.data()), environ);
+            posix_spawn_file_actions_destroy(&actions);
+            int status = -1;
+            if (rc == 0) waitpid(child, &status, 0);
+            std::error_code ec;
+            std::filesystem::copy_file(tmp, root + "/nier.perf", std::filesystem::copy_options::overwrite_existing, ec);
+            nx::log("profile: simpleperf spawn %d, status %d, copy: %s", rc, status, ec.message().c_str());
+        }
+    }).detach();
+}
+
 extern "C" void android_main(android_app* app) {
     using namespace nx::plat;
     g_app = app;
@@ -790,6 +828,7 @@ extern "C" void android_main(android_app* app) {
     nx::log("%s (Switch recomp) on Android, data at %s (own folder %s: %s)", nx::game::kInfo.title, g_root.c_str(),
             own.c_str(), has_data(own) ? "has the data" : kDataProbe);
     nx::plat::place_fast_cores();
+    profile_watch(g_root, app->activity->internalDataPath);
     static bool started = false;
     for (;;) {
         int events;
