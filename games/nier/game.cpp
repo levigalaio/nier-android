@@ -172,6 +172,9 @@ void game::after_init() {
     setenv("NX_REPLAY_THREAD", "1", 0);
     const char* ring = std::getenv("NX_KONKR_RING_MB");
     setenv("NX_UPLOAD_RING_MB", ring ? ring : "256", 1);
+    // Parts of a frame go to the GPU while it is translated. The runtime keeps this off on Adreno 8xx for a hang in
+    // battles (nvn_frames.cpp); with fewer parts it ran steadier on an 830. NX_SUBMIT_CHUNK_DRAWS=0 if it hangs.
+    setenv("NX_SUBMIT_CHUNK_DRAWS", "500", 0);
     // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time.
     if (target_fps() >= 60) setenv("NX_GPU_TIME_FACTOR", "2", 0);
 #endif
