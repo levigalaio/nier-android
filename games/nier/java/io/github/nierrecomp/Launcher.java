@@ -57,6 +57,8 @@ import java.util.Map;
  *   shadows     on (NX_SHADOWS=1, default) or off (0: runtime nvn_draw.cpp skips the draws into shadow maps)
  *   minimum dynamic resolution  NX_NIER_MIN_SCALE: how low the game's dynamic resolution may take its 3D when the GPU
  *               is behind, 0.5, 0.6 (default), 0.7 or 0.8333 (the game's own floor; games/nier/game.cpp)
+ *   draw distance  NX_NIER_DRAW_DISTANCE, 1 (default) to 4: the scenery keeps its detail that much farther away
+ *               (games/nier/game.cpp)
  *   bloom       experimental: on (NX_DISABLE_BLOOM=0, default) or off (1: runtime nvn_draw.cpp skips every draw into a
  *               colour target's smaller mip levels, which is where bloom and blur chains go, and maybe other effects)
  *   FPS counter off (default) or on (NX_SHOW_FPS)
@@ -333,6 +335,10 @@ public class Launcher extends Activity {
                 new String[] {"30 fps", "60 fps (experimental)"}, new String[] {"30 fps", "60 fps (experimental)"}, 0));
         options.add(new Option("NX_SHADOWS", "Sombras", "Shadows", new String[] {"0", "1"},
                 new String[] {"Desactivadas", "Activadas"}, new String[] {"Off", "On"}, 1));
+        options.add(new Option("NX_NIER_DRAW_DISTANCE", "Distancia de dibujado", "Draw distance",
+                new String[] {"1", "2", "3", "4"},
+                new String[] {"1x (la del juego)", "2x", "3x", "4x (menos fluido)"},
+                new String[] {"1x (the game's)", "2x", "3x", "4x (less smooth)"}, 0));
         options.add(new Option("NX_NIER_MIN_SCALE", "Resolución dinámica mínima", "Minimum dynamic resolution",
                 new String[] {"0.5", "0.6", "0.7", "0.8333"},
                 new String[] {"50 % (más fluido)", "60 %", "70 %", "83 % (la del juego)"},

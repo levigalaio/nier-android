@@ -150,6 +150,44 @@ void mesh_draw_hook(CPU& c) {
     if (culling) st<uint32_t>(params + 0x10, culling);
 }
 
+// Draw distance. BehaviorScr (scenery) setup, main+69fafc (x0: the object), leaves up to four "DistRate"s at
+// *(this+0x3f0), their count at +0x3f8: 0.7, 0.2, 0.1, 0.03 unless the level data sets its own. A smaller rate keeps a
+// level of detail farther away (the PC's LodMod divides them the same way). NX_NIER_DRAW_DISTANCE=<x> (1..4, 1: the
+// game's) divides them: more distant detail, and more draws to translate.
+uint64_t g_scr_setup = 0;
+
+float draw_distance() {
+    static const float x = [] {
+        const char* e = std::getenv("NX_NIER_DRAW_DISTANCE");
+        return e ? std::clamp(float(std::atof(e)), 1.0f, 4.0f) : 1.0f;
+    }();
+    return x;
+}
+
+void scr_setup_hook(CPU& c) {
+    const uint64_t object = c.x[0];
+    call(c, g_scr_setup);
+    if (!uint32_t(c.x[0])) return;  // not set up
+    const uint64_t rates = ld<uint64_t>(object + 0x3f0);
+    const uint32_t count = ld<uint32_t>(object + 0x3f8);
+    if (!rates || !count || count > 4) return;
+    static uint64_t objects = 0;
+    const bool show = objects < 6 || objects % 500 == 0;
+    float before[4] = {}, after[4] = {};
+    for (uint32_t k = 0; k < count; k++) {
+        uint32_t u = ld<uint32_t>(rates + 4 * k);
+        std::memcpy(&before[k], &u, 4);
+        after[k] = before[k] / draw_distance();
+        std::memcpy(&u, &after[k], 4);
+        st<uint32_t>(rates + 4 * k, u);
+    }
+    objects++;
+    if (show)
+        log("nier: draw distance x%.2f, scenery object %llu: %u rates %.3f %.3f %.3f %.3f -> %.3f %.3f %.3f %.3f",
+            double(draw_distance()), (unsigned long long)objects, count, double(before[0]), double(before[1]),
+            double(before[2]), double(before[3]), double(after[0]), double(after[1]), double(after[2]), double(after[3]));
+}
+
 }  // namespace
 
 NX_HLE("fputs", fputs_logged);
@@ -222,6 +260,12 @@ void game::after_init() {
     if (up_addr) g_update = hook_function(up_addr, update_hook);
     if (!g_vsync_setter || !g_update) log("nier: frame-rate hooks not installed (%llx %llx)", (unsigned long long)g_vsync_setter,
                                           (unsigned long long)g_update);
+    const uint32_t scr_sig[10] = {0xa9ba7bfd, 0xf9000bfb, 0x910003fd, 0xa90267fa, 0xa9035ff8,
+                                  0xa90457f6, 0xa9054ff4, 0xb940c03b, 0xaa0003f3, 0x7100077f};
+    if (draw_distance() > 1.0f) {
+        if (uint64_t scr_addr = find_fn(0x69fafc, scr_sig, nullptr, 10)) g_scr_setup = hook_function(scr_addr, scr_setup_hook);
+        if (!g_scr_setup) log("nier: draw distance hook not installed");
+    }
     if (md_addr) g_mesh_draw = hook_function(md_addr, mesh_draw_hook);
     if (!g_mesh_draw) log("nier: mesh draw hook not installed (offset %#llx)",
                           (unsigned long long)(md_addr ? md_addr - m->base : 0));
