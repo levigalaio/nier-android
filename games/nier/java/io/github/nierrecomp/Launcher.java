@@ -52,7 +52,9 @@ import java.util.Map;
  *               ko, zh-Hans, zh-Hant: runtime language.h hands it to the game as the console language)
  *   resolution  360p, 480p, 720p (default) or 1080p: NX_HANDHELD (1 below 1080p), resolution, NX_RENDER_RES, NX_RES
  *   fullscreen  the picture stretched to the whole screen (NX_STRETCH=1) or kept 16:9 (0, default)
- *   graphics    low (default), medium or high: textures one mip smaller (NX_LOD_BIAS=1), half a mip, or the game's own
+ *   graphics    low (default), medium, high or sharp: textures one mip smaller (NX_LOD_BIAS=1), half a mip, the game's
+ *               own, or half a mip larger (-0.5)
+ *   anisotropic filtering  the game's (default) or 16x (NX_FORCE_ANISO=16: runtime nvn_sampler.cpp)
  *   frame rate  30 (NX_FPS_CAP=30, default: runtime nvn_queue.cpp holds the present interval at 2), 40 or 60
  *   shadows     on (NX_SHADOWS=1, default) or off (0: runtime nvn_draw.cpp skips the draws into shadow maps)
  *   minimum dynamic resolution  NX_NIER_MIN_SCALE: how low the game's dynamic resolution may take its 3D when the GPU
@@ -329,8 +331,12 @@ public class Launcher extends Activity {
                 new String[] {"0", "1"},
                 new String[] {"Desactivada", "Activada"},
                 new String[] {"Off", "On"}, 0));
-        options.add(new Option("GRAPHICS", "Gráficos", "Graphics", new String[] {"low", "medium", "high"},
-                new String[] {"Bajos", "Medios", "Altos"}, new String[] {"Low", "Medium", "High"}, 0));
+        options.add(new Option("GRAPHICS", "Gráficos", "Graphics", new String[] {"low", "medium", "high", "sharp"},
+                new String[] {"Bajos", "Medios", "Altos", "Altos, texturas más nítidas"},
+                new String[] {"Low", "Medium", "High", "High, sharper textures"}, 0));
+        options.add(new Option("NX_FORCE_ANISO", "Filtrado anisotrópico", "Anisotropic filtering",
+                new String[] {"0", "16"},
+                new String[] {"El del juego", "16x"}, new String[] {"The game's", "16x"}, 0));
         options.add(new Option("NX_FPS_CAP", "Fotogramas por segundo", "Frame rate", new String[] {"30", "40", "60"},
                 new String[] {"30 fps", "40 fps (pantallas de 120 Hz)", "60 fps (experimental)"},
                 new String[] {"30 fps", "40 fps (120 Hz screens)", "60 fps (experimental)"}, 0));
@@ -1085,6 +1091,7 @@ public class Launcher extends Activity {
         final String preset = config.get("GRAPHICS");
         if ("low".equals(preset)) config.put("NX_LOD_BIAS", "1");
         else if ("medium".equals(preset)) config.put("NX_LOD_BIAS", "0.5");
+        else if ("sharp".equals(preset)) config.put("NX_LOD_BIAS", "-0.5");
         writeConfig(new File(dataDir(), "config.txt"), config);
     }
 

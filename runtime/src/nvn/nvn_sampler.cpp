@@ -68,6 +68,13 @@ VkSampler sampler_for(const SamplerInfo& s, bool shadow, bool biased) {
         return std::clamp(e ? float(std::atof(e)) : 16.0f, 1.0f, 16.0f);
     }();
     ci.maxAnisotropy = std::min(s.max_anisotropy, aniso_cap);
+    // NX_FORCE_ANISO=<n>: the 3D draws' linear mipmapped samplers get at least n taps (0: what the game asks).
+    static const float aniso_force = [] {
+        const char* e = std::getenv("NX_FORCE_ANISO");
+        return std::clamp(e ? float(std::atof(e)) : 0.0f, 0.0f, 16.0f);
+    }();
+    if (biased && m >= 2 && !shadow && ci.minFilter == VK_FILTER_LINEAR && ci.magFilter == VK_FILTER_LINEAR)
+        ci.maxAnisotropy = std::max(ci.maxAnisotropy, aniso_force);
     ci.anisotropyEnable = ci.maxAnisotropy > 1.0f;
     ci.compareEnable = shadow;
     ci.compareOp = shadow ? vk_compare(s.compare_func) : VK_COMPARE_OP_ALWAYS;
