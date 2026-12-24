@@ -447,6 +447,22 @@ bool written_indirect(VkCommandBuffer cb, const uint8_t* p) {
     return true;
 }
 
+// Lowest and highest index, the restart value (the type's maximum: it never lowers the minimum) left out of the
+// maximum; false when every index is a restart. No branches in the loop, so the compiler vectorizes it: a NEON
+// register per step where one index per step was 14% of the render thread.
+template <typename T>
+static bool index_bounds(const uint8_t* p, uint32_t count, uint32_t& mn, uint32_t& mx) {
+    constexpr T restart = T(~T(0));
+    const T* v = reinterpret_cast<const T*>(p);
+    T lo = restart, hi = 0;
+    for (uint32_t k = 0; k < count; k++) {
+        lo = std::min(lo, v[k]);
+        hi = std::max(hi, v[k] == restart ? T(0) : v[k]);
+    }
+    mn = lo, mx = hi;
+    return lo != restart;
+}
+
 // The vertices [lo, hi] and the last instance a draw fetches; false when unknown (no count, no indices).
 static bool fetched_range(bool indexed, const Cmd& c, uint64_t& lo, uint64_t& hi, uint64_t& inst_lo, uint64_t& inst_hi) {
     uint32_t count = uint32_t(indexed ? c.i[0] : c.i[1]);
@@ -454,14 +470,12 @@ static bool fetched_range(bool indexed, const Cmd& c, uint64_t& lo, uint64_t& hi
     if (indexed) {
         const uint8_t* p = guest_bytes(c.a[0]);
         if (!p) return false;
-        uint32_t isz = index_size(c.mask), restart = isz == 1 ? 0xFF : isz == 2 ? 0xFFFF : 0xFFFFFFFFu;
-        uint32_t mn = UINT32_MAX, mx = 0;
-        for (uint32_t k = 0; k < count; k++) {
-            uint32_t v = isz == 1 ? p[k] : isz == 2 ? reinterpret_cast<const uint16_t*>(p)[k] : reinterpret_cast<const uint32_t*>(p)[k];
-            if (v == restart) continue;
-            mn = std::min(mn, v), mx = std::max(mx, v);
-        }
-        if (mn == UINT32_MAX || int64_t(mn) + c.i[1] < 0) return false;
+        const uint32_t isz = index_size(c.mask);
+        uint32_t mn = 0, mx = 0;
+        const bool any = isz == 1   ? index_bounds<uint8_t>(p, count, mn, mx)
+                         : isz == 2 ? index_bounds<uint16_t>(p, count, mn, mx)
+                                    : index_bounds<uint32_t>(p, count, mn, mx);
+        if (!any || int64_t(mn) + c.i[1] < 0) return false;
         lo = uint64_t(int64_t(mn) + c.i[1]), hi = uint64_t(int64_t(mx) + c.i[1]);
     } else {
         lo = uint32_t(c.i[0]), hi = uint64_t(uint32_t(c.i[0])) + count - 1;

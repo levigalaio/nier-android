@@ -410,6 +410,7 @@ uint64_t picture_latency_ns();
 // it completed with its results in guest memory (true if it had to wait). Synchronous: 0, and nothing to wait for.
 uint64_t gpu_serial();
 bool gpu_wait(uint64_t serial);
+void serve_game_waits();  // the replay, between commands (nvn_frames.cpp)
 uint64_t gpu_write_back_serial();  // the last submit that writes guest memory (compute results)
 
 // Programs: the translated stages bound by nvnProgramSetShaders (nvn_program.cpp; ShaderInfo in nvn_shaders.h).

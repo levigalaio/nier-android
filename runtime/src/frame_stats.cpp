@@ -82,7 +82,11 @@ const Cpus& cpus() {
         distinct.erase(std::unique(distinct.begin(), distinct.end()), distinct.end());
 
         bool valid_freq = !distinct.empty() && distinct.back() > 0 && distinct.size() > 1;
-        if (valid_freq) {
+        if (!distinct.empty() && distinct.front() >= 3'000'000) {
+            // No little core reaches 3 GHz (Snapdragon 8 Elite: 6x3.5 + 2x4.3): there is no cluster to avoid.
+            x.clusters = 1;
+            x.cluster.assign(size_t(n), 0);
+        } else if (valid_freq) {
             for (long f : freq)
                 x.cluster.push_back(int(std::lower_bound(distinct.begin(), distinct.end(), f) - distinct.begin()));
             x.clusters = int(distinct.size());

@@ -62,7 +62,14 @@ uint64_t read_sysfs(const char* path) {
 
 bool gpu_busy_on() { return profile_on() || feed_on(); }
 
-double gpu_time_scale() { return feed_on() ? g_scale.load(std::memory_order_relaxed) : 1.0; }
+double gpu_time_scale() {
+    static const double factor = [] {
+        const char* e = std::getenv("NX_GPU_TIME_FACTOR");
+        const double v = e ? std::atof(e) : 1.0;
+        return v > 0 ? v : 1.0;
+    }();
+    return feed_on() ? g_scale.load(std::memory_order_relaxed) * factor : 1.0;
+}
 
 void gpu_busy_part_begin(uint32_t slot, uint32_t part, VkCommandBuffer cb) {
     if (!gpu_busy_on() || slot >= kSlots || part >= kParts) return;

@@ -110,6 +110,8 @@ void update_hook(CPU& c) {
     const uint64_t timer = c.x[0];
     const bool adaptive = uint32_t(c.x[1]) != 0;
     resolution_floor();
+    plat::perf_hint_thread();
+    plat::frame_thread_tick(1);
     call(c, g_update);
     static const char* fixed = std::getenv("NX_NIER_STEP");
     static const float max_step = [] {
@@ -163,6 +165,15 @@ void game::after_init() {
     if (!std::getenv("NX_GPU_TIME_FEED")) _putenv_s("NX_GPU_TIME_FEED", "1");
 #else
     setenv("NX_GPU_TIME_FEED", "1", 0);
+    setenv("NX_BUFFER_CACHE", "1", 0);
+    // Translation beside the game's logic (nvn_worker.cpp; the waits are handed off, nvn_frames.cpp), and a ring with
+    // room for two frames of uploads. NX_REPLAY_THREAD=0 turns the first off; NX_KONKR_RING_MB sets the second (the
+    // launcher always writes its own NX_UPLOAD_RING_MB).
+    setenv("NX_REPLAY_THREAD", "1", 0);
+    const char* ring = std::getenv("NX_KONKR_RING_MB");
+    setenv("NX_UPLOAD_RING_MB", ring ? ring : "256", 1);
+    // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time.
+    if (target_fps() >= 60) setenv("NX_GPU_TIME_FACTOR", "2", 0);
 #endif
     const LoadedModule* m = module_at(find_symbol("nnMain"));
     if (!m) return;

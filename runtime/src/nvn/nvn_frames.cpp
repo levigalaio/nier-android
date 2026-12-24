@@ -39,6 +39,8 @@
 // every mode.
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -849,13 +851,69 @@ void frame_guest_read(const uint8_t* p, uint64_t size, int site) {
     if (site >= 0 && site < kReadSites) g_stats.read_site[site]++, g_stats.read_site_ns[site] += plat::monotonic_ns() - t0;
 }
 
+// A game thread's wait while the replay thread holds the GPU lock (for a whole submit): the waiter posts the serial it
+// needs and the lock holder applies it between two commands, so the game's next frame runs beside this one's replay.
+// Only the lock holder touches the GPU state, as before. NX_WAIT_HANDOFF=0: queue for the lock.
+namespace {
+std::atomic<uint64_t> g_wanted{0};  // the highest serial a waiter asked the holder for
+std::atomic<uint64_t> g_served{0};  // write-backs applied through this serial at a holder's hand
+std::mutex g_served_lock;
+std::condition_variable g_served_cv;
+
+bool handoff_on() {
+    static const bool on = [] {
+        const char* e = std::getenv("NX_WAIT_HANDOFF");
+        return !(e && e[0] == '0');
+    }();
+    return on;
+}
+
+bool fences_done(uint64_t serial) {
+    for (uint32_t k = 0; k < g_slot_count; k++) {
+        const Slot& s = g_slots[k];
+        if (!s.deferred || !s.serial || s.serial > serial) continue;
+        VkFence fences[kMaxParts];
+        const uint32_t n = queued_fences(s, s.wb_upto, fences);
+        for (uint32_t f = 0; f < n; f++)
+            if (p_vkGetFenceStatus(vk_device(), fences[f]) != VK_SUCCESS) return false;
+    }
+    return true;
+}
+}  // namespace
+
+// Called by the replay between commands (GPU lock held). Never waits for the GPU: not ready yet, a later call.
+void serve_game_waits() {
+    const uint64_t want = g_wanted.load(std::memory_order_acquire);
+    if (want <= g_served.load(std::memory_order_relaxed)) return;
+    static uint32_t calls = 0;
+    if (++calls % 16 || !fences_done(want)) return;
+    apply_deferred_through(want, 1);
+    {
+        std::lock_guard lk(g_served_lock);
+        g_served.store(want, std::memory_order_release);
+    }
+    g_served_cv.notify_all();
+    static uint64_t served = 0;
+    if (++served % 600 == 1) log("nvn/vk: wait handoff: %llu game waits served by the replay", (unsigned long long)served);
+}
+
 bool gpu_wait(uint64_t serial) {
     if (!serial || g_completed >= serial) return false;
     if (pipelined()) {  // deferred write-backs are all there is to wait for
         if (!g_deferred_slots.load(std::memory_order_relaxed)) return false;
         const uint64_t t0 = plat::monotonic_ns();
-        std::lock_guard lk(gpu_lock());
-        apply_deferred_through(serial, 1);
+        std::unique_lock<std::recursive_mutex> lk(gpu_lock(), std::try_to_lock);
+        if (!lk.owns_lock() && handoff_on()) {
+            uint64_t seen = g_wanted.load();
+            while (seen < serial && !g_wanted.compare_exchange_weak(seen, serial)) {}
+            std::unique_lock served(g_served_lock);
+            // try_lock: the holder may let the lock go (between jobs) before it reaches a command that serves us.
+            while (g_served.load(std::memory_order_acquire) < serial && !lk.try_lock())
+                g_served_cv.wait_for(served, std::chrono::microseconds(200));
+        } else if (!lk.owns_lock()) {
+            lk.lock();
+        }
+        if (lk.owns_lock()) apply_deferred_through(serial, 1);
         g_game_waits++, g_game_wait_ns += plat::monotonic_ns() - t0;
         return true;
     }
