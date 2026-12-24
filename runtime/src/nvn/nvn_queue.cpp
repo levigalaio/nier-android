@@ -254,6 +254,22 @@ void signal_sync(uint64_t guest) {
     if (auto* s = get<Sync>(guest)) s->serial = 0, s->job = 0, s->seq = 0, s->signaled = true;
 }
 
+// NX_LATE_RESULTS=1 (experiment): a sync wait is for the submit of the wait before it, so the game starts its next
+// frame while the GPU is still on this one, and reads compute results a frame late. The replay still waits for any
+// result it reads itself (frame_guest_read), and pool invalidation and queue finish still wait for everything.
+uint64_t results_wanted(uint64_t serial) {
+    static const bool late = [] {
+        const char* e = std::getenv("NX_LATE_RESULTS");
+        const bool on = e && e[0] == '1';
+        if (on) log("nvn: NX_LATE_RESULTS: sync waits are a frame behind");
+        return on;
+    }();
+    if (!late) return serial;
+    static std::atomic<uint64_t> newest{0}, older{0};
+    if (serial > newest) older = newest.load(), newest = serial;
+    return std::min(serial, older.load());
+}
+
 // NVNsyncWaitResult (const NVNsync*, u64 timeout). Always 0 (already signaled), as before: a fenced submit is waited
 // for whatever the timeout, 2 s at most (then the GPU hung and the process ends). Correct results before latency.
 void SyncWait(CPU& c) {
@@ -262,7 +278,7 @@ void SyncWait(CPU& c) {
     if (s) wait_submits(s->seq.load(), kWaitSync);
     if (s) worker_wait(s->job);
     tl("syncwait<");
-    if (uint64_t serial = s ? s->serial.load() : 0) gpu_wait(serial);
+    if (uint64_t serial = s ? s->serial.load() : 0) gpu_wait(results_wanted(serial));
     c.x[0] = 0;
 }
 

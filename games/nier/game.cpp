@@ -175,6 +175,9 @@ void game::after_init() {
     // Parts of a frame go to the GPU while it is translated. The runtime keeps this off on Adreno 8xx for a hang in
     // battles (nvn_frames.cpp); with fewer parts it ran steadier on an 830. NX_SUBMIT_CHUNK_DRAWS=0 if it hangs.
     setenv("NX_SUBMIT_CHUNK_DRAWS", "500", 0);
+    // Compute results reach the game a frame late, so its next frame does not wait for the GPU to finish this one
+    // (nvn_queue.cpp). NX_LATE_RESULTS=0 waits again.
+    setenv("NX_LATE_RESULTS", "1", 0);
     // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time.
     if (target_fps() >= 60) setenv("NX_GPU_TIME_FACTOR", "2", 0);
 #endif
