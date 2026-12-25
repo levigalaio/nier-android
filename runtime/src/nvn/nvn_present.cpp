@@ -511,7 +511,19 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     // FSR 1: upscale the shown part into `inter` (the picture's size on the target), then sharpen it in the main pass.
     uint32_t out_w = uint32_t(bw * tw + 0.5f), out_h = uint32_t(bh * th + 0.5f);
     VkDescriptorSet rcas_set = VK_NULL_HANDLE;
-    if (g.easu && g.rcas && r == 0 && out_w > cw * 1.01f && out_h > ch * 1.01f && inter_ready(g.inter, out_w, out_h)) {
+    // A picture already at the target's size (1080p on a 1080p screen) needs no upscaling: RCAS reads it as it is.
+    const bool native = out_w == uint32_t(cw) && out_h == uint32_t(ch) && cx == 0 && cy == 0 && source_w == cw &&
+                        source_h == ch;
+    if (g.rcas && r == 0 && native) {
+        rcas_set = descriptor_set(g.set_layout);
+        VkWriteDescriptorSet rw[2] = {w[0], w[1]};
+        rw[0].dstSet = rw[1].dstSet = rcas_set;  // ii: the game's picture, or FXAA's
+        p_vkUpdateDescriptorSets(vk_device(), 2, rw, 0, nullptr);
+        if (!g.fsr_logged)
+            log("nvn/vk: FSR sharpening only: %ux%u (sharpness %.2f stops)", out_w, out_h, fsr_sharpness()),
+                g.fsr_logged = true;
+        p.crop[0] = float(out_w), p.crop[1] = float(out_h), p.crop[2] = std::exp2(-fsr_sharpness()), p.crop[3] = 0;
+    } else if (g.easu && g.rcas && r == 0 && out_w > cw * 1.01f && out_h > ch * 1.01f && inter_ready(g.inter, out_w, out_h)) {
         if (!g.fsr_logged)
             log("nvn/vk: FSR 1: %.0fx%.0f -> %ux%u (sharpness %.2f stops)", cw, ch, out_w, out_h, fsr_sharpness()),
                 g.fsr_logged = true;

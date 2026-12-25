@@ -54,7 +54,8 @@ import java.util.Map;
  *   fullscreen  the picture stretched to the whole screen (NX_STRETCH=1) or kept 16:9 (0, default)
  *   graphics    low (default), medium, high or sharp: textures one mip smaller (NX_LOD_BIAS=1), half a mip, the game's
  *               own, or half a mip larger (-0.5)
- *   FSR upscaling  off (default) or on (NX_FSR=1: a resolution below the screen's is upscaled and sharpened by FSR 1)
+ *   FSR            off (default) or on (NX_FSR=1: a resolution below the screen's is upscaled and sharpened by FSR 1;
+ *               at the screen's resolution only sharpened)
  *   FSR sharpness  NX_FSR_SHARP, in stops: 0 the sharpest, 0.2 (default), 1 or 2 the softest
  *   anti-aliasing  off (default) or FXAA (NX_FXAA=1: runtime nvn_present.cpp, before FSR)
  *   anisotropic filtering  the game's (default) or 16x (NX_FORCE_ANISO=16: runtime nvn_sampler.cpp)
@@ -331,7 +332,7 @@ public class Launcher extends Activity {
                 new String[] {"360p", "480p", "720p", "1080p"},
                 new String[] {"360p", "480p", "720p", "1080p"},
                 new String[] {"360p", "480p", "720p", "1080p"}, 2));
-        options.add(new Option("NX_FSR", "Escalado FSR (para 360p-720p)", "FSR upscaling (for 360p-720p)",
+        options.add(new Option("NX_FSR", "FSR (escalado y nitidez)", "FSR (upscaling and sharpening)",
                 new String[] {"0", "1"},
                 new String[] {"Desactivado", "Activado"}, new String[] {"Off", "On"}, 0));
         options.add(new Option("NX_FSR_SHARP", "Nitidez de FSR", "FSR sharpness",
