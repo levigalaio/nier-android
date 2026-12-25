@@ -27,6 +27,7 @@ namespace replay {
 State g_state;
 Stats g_stats;
 bool g_hud_target = false;
+int32_t g_target_q = 4;  // g_hud_target's size in quarters of the guest's
 
 const uint8_t* guest_bytes(uint64_t gpu) {
     uint64_t off = 0;
@@ -703,6 +704,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     {   // NX_HUD_1080: a 1920x1080 image of a 1280x720 target (viewport, scissor and the shaders' render scale)
         GpuImage* hi = t.color_count && t.colors[0] ? image_of(t.colors[0]) : (t.depth ? image_of(t.depth) : nullptr);
         g_hud_target = hi && hi->hud;
+        g_target_q = g_hud_target ? hi->scale_q : 4;
     }
     bool need_break = gathered & kNeedBreak;
     if (gathered & kSampledPending) clears_flush_reason(11), clears_flush(cb);  // cleared (and stored) before it is sampled
@@ -889,12 +891,12 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
         }
     }
     if (g_hud_target) {  // NX_HUD_1080: the guest's 1280x720 pixels, 3/2 (or 5/4) each
-        const float k = hud_scale();
+        const float k = float(g_target_q) / 4.0f;
         if (g_state.has_viewport) vp.x *= k, vp.y *= k, vp.width *= k, vp.height *= k;
         if (g_state.has_scissor) {
-            const int32_t x0 = hud_up(sc.offset.x), y0 = hud_up(sc.offset.y);
-            const int64_t x1 = std::min<int64_t>(hud_up_end(int32_t(sc.offset.x + int64_t(sc.extent.width))), g_pass_extent.width);
-            const int64_t y1 = std::min<int64_t>(hud_up_end(int32_t(sc.offset.y + int64_t(sc.extent.height))), g_pass_extent.height);
+            const int32_t x0 = up_q(sc.offset.x, g_target_q), y0 = up_q(sc.offset.y, g_target_q);
+            const int64_t x1 = std::min<int64_t>(up_end_q(sc.offset.x + int64_t(sc.extent.width), g_target_q), g_pass_extent.width);
+            const int64_t y1 = std::min<int64_t>(up_end_q(sc.offset.y + int64_t(sc.extent.height), g_target_q), g_pass_extent.height);
             sc = {{x0, y0}, {uint32_t(std::max<int64_t>(0, x1 - x0)), uint32_t(std::max<int64_t>(0, y1 - y0))}};
         }
     }

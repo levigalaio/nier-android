@@ -36,7 +36,8 @@ struct GpuImage {
     bool alpha_from_r = false;
     uint32_t nvn_format = 0;  // the texture's NVN format
     bool uw = false;          // NX_ULTRAWIDE: a widened render target (nvn_ultrawide.cpp)
-    bool hud = false;         // NX_HUD_1080: a 1280x720 render target made at 1920x1080 or 1600x900 (hud_1080_texture)
+    bool hud = false;         // a render target made at another size than the game's (NX_HUD_1080, NX_SHADOW_RES)
+    int32_t scale_q = 4;      // that size in quarters of the game's: viewports, scissors and copies are scaled by it
     bool cube_compat = false; // Square 2D_ARRAY with 6n layers may be sampled as a cube map
 };
 
@@ -51,6 +52,10 @@ int32_t hud_quarters();  // the scale in quarters: 6 (1080p) or 5 (900p)
 inline int32_t hud_up(int32_t v) { return int32_t((int64_t(v) * hud_quarters()) >> 2); }
 inline int32_t hud_up_end(int32_t v) { return int32_t((int64_t(v) * hud_quarters() + 3) >> 2); }
 inline float hud_scale() { return float(hud_quarters()) / 4.0f; }
+// A guest pixel position on an image of `q` quarters of the guest's size: offsets rounded down, ends up.
+inline int32_t up_q(int32_t v, int32_t q) { return int32_t((int64_t(v) * q) >> 2); }
+// Held at INT32_MAX: an "everything" scissor is that wide, and scaled it wrapped negative (nothing drawn: no shadows).
+inline int32_t up_end_q(int64_t v, int32_t q) { return int32_t(std::min<int64_t>((v * q + 3) >> 2, INT32_MAX)); }
 
 VkDevice vk_device();
 bool vk_depth_clip_control();

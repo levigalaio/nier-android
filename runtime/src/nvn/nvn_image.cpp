@@ -96,6 +96,28 @@ bool hud_1080_texture(const Texture& t) {
     return true;
 }
 
+// NX_SHADOW_RES=1024|4096: the game's 2048x2048 shadow map (NieR: a D32 target and one colour target of its size)
+// made at that size; viewports into it are scaled, shaders sample it by normalized coordinates. Each 2048x2048 shape
+// is logged once, to check what was resized.
+static int32_t shadow_quarters(const Texture& t) {
+    if (t.width != 2048 || t.height != 2048) return 4;
+    static const int32_t wanted = [] {
+        const char* e = std::getenv("NX_SHADOW_RES");
+        const int v = e ? std::atoi(e) : 0;
+        return v == 4096 ? 8 : v == 1024 ? 2 : 4;
+    }();
+    const uint32_t aspect = format_aspect(t.format);
+    // Render targets only (flags 8), depth and colour alike: a pass must not mix sizes.
+    const bool target = t.target == 1 && (t.flags & 8) && !(t.flags & 4) && !t.stride && t.levels <= 1 && t.samples <= 1;
+    static std::map<std::pair<uint32_t, uint32_t>, bool> seen;
+    if (!seen[{t.format, t.flags}]) {
+        seen[{t.format, t.flags}] = true;
+        log("nvn: 2048x2048 texture: target %u format %#x flags %#x levels %u aspect %u: %s", t.target, t.format, t.flags,
+            t.levels, aspect, target && wanted != 4 ? "shadow map, resized" : "left as it is");
+    }
+    return target ? wanted : 4;
+}
+
 int32_t hud_quarters() {
     static const int32_t q = [] {
         const char* e = std::getenv("NX_HUD_RES");
@@ -152,7 +174,10 @@ GpuImage* image_of(uint64_t guest) {
     img->width = std::max(1u, t->width);
     img->height = (t->target == 0 || t->target == 3) && !one_d ? 1u : std::max(1u, t->height);
     img->levels = std::max(1u, t->levels);
-    if (hud_1080_texture(*t)) img->hud = true, img->width = uint32_t(hud_up(1280)), img->height = uint32_t(hud_up(720));
+    if (hud_1080_texture(*t))
+        img->hud = true, img->scale_q = hud_quarters(), img->width = uint32_t(hud_up(1280)), img->height = uint32_t(hud_up(720));
+    else if (const int32_t q = shadow_quarters(*t); q != 4)
+        img->hud = true, img->scale_q = q, img->width = img->height = uint32_t(up_q(2048, q));
     uint32_t depth = std::max(1u, t->target == 3 && !one_d && t->depth <= 1 ? t->height : t->depth);  // GL-style layers
     bool is3d = t->target == 2, cube = t->target == 8 || t->target == 9;
     bool array = t->target == 3 || t->target == 4 || t->target == 6 || t->target == 9;

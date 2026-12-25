@@ -132,12 +132,12 @@ void replay_copy(VkCommandBuffer cb, const Cmd& c, const CmdList& list) {
     if (!src || !dst) return;
     // NX_HUD_1080: a rectangle on a 1920x1080 image of a 1280x720 texture is taken 3/2 (the frame's copy into the
     // window texture: both scaled, a plain copy; one side only: a blit that scales).
-    auto hud_rect = [](int32_t* r) {
-        const int32_t x1 = hud_up_end(r[0] + r[3]), y1 = hud_up_end(r[1] + r[4]);
-        r[0] = hud_up(r[0]), r[1] = hud_up(r[1]), r[3] = x1 - r[0], r[4] = y1 - r[1];
+    auto hud_rect = [](int32_t* r, int32_t q) {
+        const int32_t x1 = up_end_q(r[0] + r[3], q), y1 = up_end_q(r[1] + r[4], q);
+        r[0] = up_q(r[0], q), r[1] = up_q(r[1], q), r[3] = x1 - r[0], r[4] = y1 - r[1];
     };
-    if (src->hud) hud_rect(info.src);
-    if (dst->hud) hud_rect(info.dst);
+    if (src->hud) hud_rect(info.src, src->scale_q);
+    if (dst->hud) hud_rect(info.dst, dst->scale_q);
     bool same = src == dst;
     static const bool no_same = std::getenv("NX_COPY_NO_SAME_IMAGE") != nullptr;  // bisecting: the old way
     if (same && no_same) return;
@@ -245,8 +245,9 @@ void replay_clear_texture(VkCommandBuffer cb, const Cmd& c, const CmdList& list)
     uint32_t level = std::min(info.view.base_level, img->levels - 1);
     uint32_t lw = std::max(1u, img->width >> level), lh = std::max(1u, img->height >> level);
     if (img->hud) {  // NX_HUD_1080: the guest rectangle, 3/2
-        const int32_t x1 = hud_up_end(info.region[0] + info.region[3]), y1 = hud_up_end(info.region[1] + info.region[4]);
-        info.region[0] = hud_up(info.region[0]), info.region[1] = hud_up(info.region[1]);
+        const int32_t q = img->scale_q;
+        const int32_t x1 = up_end_q(info.region[0] + info.region[3], q), y1 = up_end_q(info.region[1] + info.region[4], q);
+        info.region[0] = up_q(info.region[0], q), info.region[1] = up_q(info.region[1], q);
         info.region[3] = x1 - info.region[0], info.region[4] = y1 - info.region[1];
     }
     const int32_t* r = info.region;

@@ -63,6 +63,7 @@ struct Stats {
 
 extern State g_state;
 extern Stats g_stats;
+extern int32_t g_target_q;
 extern bool g_hud_target;  // NX_HUD_1080: this draw's target is a 1920x1080 image of a 1280x720 texture (nvn_vk.h)
 
 const uint8_t* guest_bytes(uint64_t gpu);
