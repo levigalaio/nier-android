@@ -807,11 +807,11 @@ extern "C" void android_main(android_app* app) {
             unsetenv("NX_HANDHELD");
         else
             setenv("NX_HANDHELD", "1", 0);
-        // NX_FPS_CAP=40: frames paced at 40 Hz on a 120 Hz screen (set here: the window asks for its rate before the
+        // NX_FPS_CAP=45: frames paced at 45 Hz on a 90 Hz screen (set here: the window asks for its rate before the
         // game starts).
-        if (const char* cap = getenv("NX_FPS_CAP"); cap && std::atoi(cap) == 40) {
-            setenv("NX_DISPLAY_HZ", "40", 0);
-            setenv("NX_WINDOW_HZ", "120", 0);
+        if (const char* cap = getenv("NX_FPS_CAP"); cap && std::atoi(cap) == 45) {
+            setenv("NX_DISPLAY_HZ", "45", 0);
+            setenv("NX_WINDOW_HZ", "90", 0);
         }
     }
     // The heap (scudo) zero-fills every allocation and gives freed pages back at once by default: in the replay, a

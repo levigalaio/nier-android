@@ -59,7 +59,7 @@ import java.util.Map;
  *   FSR sharpness  NX_FSR_SHARP, in stops: 0 the sharpest, 0.2 (default), 1 or 2 the softest
  *   anti-aliasing  off (default) or FXAA (NX_FXAA=1: runtime nvn_present.cpp, before FSR)
  *   anisotropic filtering  the game's (default) or 16x (NX_FORCE_ANISO=16: runtime nvn_sampler.cpp)
- *   frame rate  30 (NX_FPS_CAP=30, default: runtime nvn_queue.cpp holds the present interval at 2), 40 or 60
+ *   frame rate  30 (NX_FPS_CAP=30, default: runtime nvn_queue.cpp holds the present interval at 2), 45 or 60
  *   shadows     on (NX_SHADOWS=1, default) or off (0: runtime nvn_draw.cpp skips the draws into shadow maps)
  *   minimum dynamic resolution  NX_NIER_MIN_SCALE: how low the game's dynamic resolution may take its 3D when the GPU
  *               is behind, 0.5, 0.6 (default), 0.7 or 0.8333 (the game's own floor; games/nier/game.cpp)
@@ -352,9 +352,9 @@ public class Launcher extends Activity {
         options.add(new Option("NX_FORCE_ANISO", "Filtrado anisotrópico", "Anisotropic filtering",
                 new String[] {"0", "16"},
                 new String[] {"El del juego", "16x"}, new String[] {"The game's", "16x"}, 0));
-        options.add(new Option("NX_FPS_CAP", "Fotogramas por segundo", "Frame rate", new String[] {"30", "40", "60"},
-                new String[] {"30 fps", "40 fps (pantallas de 120 Hz)", "60 fps (experimental)"},
-                new String[] {"30 fps", "40 fps (120 Hz screens)", "60 fps (experimental)"}, 0));
+        options.add(new Option("NX_FPS_CAP", "Fotogramas por segundo", "Frame rate", new String[] {"30", "45", "60"},
+                new String[] {"30 fps", "45 fps (pantallas de 90 Hz)", "60 fps (experimental)"},
+                new String[] {"30 fps", "45 fps (90 Hz screens)", "60 fps (experimental)"}, 0));
         options.add(new Option("NX_SHADOWS", "Sombras", "Shadows", new String[] {"0", "1"},
                 new String[] {"Desactivadas", "Activadas"}, new String[] {"Off", "On"}, 1));
         options.add(new Option("NX_SHADOW_RES", "Resolución de sombras", "Shadow resolution",

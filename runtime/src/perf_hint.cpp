@@ -113,7 +113,7 @@ void perf_hint_frame(int64_t ns) {
         // The ADPF target is the frame period: 33.3 ms when NX_FPS_CAP holds the game at 30 fps (nvn_queue.cpp).
         const char* cap = std::getenv("NX_FPS_CAP");
         const int fps = cap ? std::atoi(cap) : 0;
-        int64_t target = fps > 0 && fps <= 30 ? 33'333'333 : fps == 40 ? 25'000'000 : 16'666'667;
+        int64_t target = fps > 0 && fps <= 30 ? 33'333'333 : fps == 45 ? 22'222'222 : 16'666'667;
         g_session = a.create(a.get_manager(), g_tids.data(), g_tids.size(), target);
         g_dirty = false;
         log("adpf: %s for %zu threads", g_session ? "session made" : "no session", g_tids.size());

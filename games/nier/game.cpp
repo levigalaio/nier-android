@@ -39,8 +39,8 @@ void fputs_logged(CPU& c) {
 // (30 fps, the Switch's), through nvnWindowSetPresentInterval. Both calls go through the function table (main
 // recompiled with --hookable 9bf1d0,8fc7a8) and are hooked here. NX_NIER_FPS=30|60 (default: NX_FPS_CAP, the
 // launcher's, else 30).
-// 40 is present interval 1 with the runtime's vsync at 40 Hz (NX_DISPLAY_HZ, set for NX_FPS_CAP=40 in
-// platform_android.cpp): three refreshes of a 120 Hz screen per frame.
+// 45 is present interval 1 with the runtime's vsync at 45 Hz (NX_DISPLAY_HZ, set for NX_FPS_CAP=45 in
+// platform_android.cpp): two refreshes of a 90 Hz screen per frame.
 uint64_t g_vsync_setter = 0, g_update = 0, g_main = 0;
 uint64_t g_presenter_offset = 0;
 uint64_t g_floor_slot_offset = 0;
@@ -60,7 +60,7 @@ int target_fps() {
         const char* e = std::getenv("NX_NIER_FPS");
         if (!e) e = std::getenv("NX_FPS_CAP");
         const int v = e ? std::atoi(e) : 30;
-        return v >= 60 ? 60 : v >= 40 ? 40 : 30;
+        return v >= 60 ? 60 : v >= 45 ? 45 : 30;
     }();
     return fps;
 }
@@ -219,8 +219,8 @@ void game::after_init() {
     // Compute results reach the game a frame late, so its next frame does not wait for the GPU to finish this one
     // (nvn_queue.cpp). NX_LATE_RESULTS=0 waits again.
     setenv("NX_LATE_RESULTS", "1", 0);
-    // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time, at 40 a quarter more.
-    if (target_fps() > 30) setenv("NX_GPU_TIME_FACTOR", target_fps() >= 60 ? "2" : "1.25", 0);
+    // The engine's dynamic-resolution limits are for 30 fps: at 60 it is told twice the GPU time, at 45 half more.
+    if (target_fps() > 30) setenv("NX_GPU_TIME_FACTOR", target_fps() >= 60 ? "2" : "1.5", 0);
 #endif
     const LoadedModule* m = module_at(find_symbol("nnMain"));
     if (!m) return;
